@@ -7,14 +7,32 @@ const corsHeaders = {
     "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const ADMIN_EMAIL = "LA23PRODUCTION@GMAIL.COM";
+const DEFAULT_ADMIN_EMAILS = [
+  "la23production@gmail.com",
+  "kodymostt@gmail.com",
+];
 const STUDIO_NAME = "23 Production LLC";
 /** Verified domain in Resend; override with secret RESEND_FROM if needed. */
 const DEFAULT_RESEND_FROM = `${STUDIO_NAME} <contact@23photostudio.com>`;
 
+/** Comma-separated override: Supabase secret ADMIN_EMAILS */
+function getAdminEmails(): string[] {
+  const fromEnv = Deno.env.get("ADMIN_EMAILS");
+  const raw = fromEnv?.trim()
+    ? fromEnv.split(",")
+    : DEFAULT_ADMIN_EMAILS;
+  const normalized = raw
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email.length > 0 && email.includes("@"));
+  return [...new Set(normalized)];
+}
+
 function getOutboundMailConfig(): { from: string; replyTo: string } {
   const from = Deno.env.get("RESEND_FROM")?.trim() || DEFAULT_RESEND_FROM;
-  const replyTo = Deno.env.get("RESEND_REPLY_TO")?.trim() || ADMIN_EMAIL;
+  const replyTo =
+    Deno.env.get("RESEND_REPLY_TO")?.trim() ||
+    getAdminEmails()[0] ||
+    DEFAULT_ADMIN_EMAILS[0];
   return { from, replyTo };
 }
 const STUDIO_ADDRESS = "10710 Burbank Blvd, North Hollywood, CA 91601";
@@ -235,6 +253,37 @@ function buildContactAdminEmail(contact: ContactData): string {
 </html>`;
 }
 
+async function sendAdminNotifications(
+  resendApiKey: string,
+  from: string,
+  replyTo: string,
+  subject: string,
+  html: string,
+  idempotencyKeyPrefix?: string,
+): Promise<{ recipient: string; success: boolean; error?: string }[]> {
+  const admins = getAdminEmails();
+  const results: { recipient: string; success: boolean; error?: string }[] = [];
+
+  for (let i = 0; i < admins.length; i += 1) {
+    const adminEmail = admins[i];
+    const idempotencyKey = idempotencyKeyPrefix
+      ? `${idempotencyKeyPrefix}-${i}-${adminEmail}`
+      : undefined;
+    const result = await sendEmail(
+      resendApiKey,
+      from,
+      replyTo,
+      adminEmail,
+      subject,
+      html,
+      idempotencyKey,
+    );
+    results.push({ recipient: adminEmail, ...result });
+  }
+
+  return results;
+}
+
 async function sendEmail(
   resendApiKey: string,
   from: string,
@@ -344,28 +393,26 @@ Deno.serve(async (req: Request) => {
       );
       results.push({ recipient: "client", ...clientResult });
 
-      const adminResult = await sendEmail(
+      const adminResults = await sendAdminNotifications(
         resendApiKey,
         from,
         replyTo,
-        ADMIN_EMAIL,
         `New Booking: ${booking.client_name} - ${formatDate(booking.date)}`,
         buildBookingAdminEmail(booking),
-        idemBase ? `booking-email-${idemBase}-admin` : undefined
+        idemBase ? `booking-email-${idemBase}-admin` : undefined,
       );
-      results.push({ recipient: "admin", ...adminResult });
+      results.push(...adminResults);
     } else if (type === "contact") {
       const contact = data as ContactData;
 
-      const adminResult = await sendEmail(
+      const adminResults = await sendAdminNotifications(
         resendApiKey,
         from,
         replyTo,
-        ADMIN_EMAIL,
         `New Message from ${contact.name}`,
-        buildContactAdminEmail(contact)
+        buildContactAdminEmail(contact),
       );
-      results.push({ recipient: "admin", ...adminResult });
+      results.push(...adminResults);
     } else {
       return new Response(
         JSON.stringify({ error: "Invalid type. Use 'booking' or 'contact'" }),
