@@ -238,7 +238,7 @@ const StudioPage: React.FC<StudioPageProps> = ({ onNavigateAndScroll }) => {
             </p>
             <Link
               to="/"
-              onClick={() => setTimeout(() => onNavigateAndScroll('booking'), 50)}
+              onClick={() => onNavigateAndScroll('booking')}
               className="inline-flex items-center gap-2 bg-rich-yellow text-gray-900 px-8 py-4 font-heading font-black uppercase text-lg hover:bg-yellow-400 transition-colors duration-200 shadow-lg"
             >
               Book Studio Time

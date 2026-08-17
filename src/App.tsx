@@ -15,6 +15,7 @@ import { useBookings } from './hooks/useBookings';
 import { useContactMessages } from './hooks/useContactMessages';
 import { supabase } from './lib/supabase';
 import { loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
+import { scrollToSection } from './utils/scrollToSection';
 import { Helmet } from 'react-helmet-async';
 
 function App() {
@@ -53,31 +54,19 @@ function App() {
   // Handle navigation and scrolling to sections
   const handleNavigateAndScroll = (sectionId: string) => {
     if (location.pathname === '/') {
-      // Already on home page, just scroll
-      const element = document.getElementById(sectionId);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-      }
-    } else {
-      // Navigate to home page first, then scroll
-      setPendingScrollTarget(sectionId);
-      navigate('/');
+      void scrollToSection(sectionId);
+      return;
     }
+    setPendingScrollTarget(sectionId);
+    navigate('/');
   };
 
   // Effect to handle scrolling after navigation to home page
   React.useEffect(() => {
     if (location.pathname === '/' && pendingScrollTarget) {
-      // Small delay to ensure the page has rendered
-      const timer = setTimeout(() => {
-        const element = document.getElementById(pendingScrollTarget);
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth' });
-        }
-        setPendingScrollTarget(null);
-      }, 100);
-      
-      return () => clearTimeout(timer);
+      const target = pendingScrollTarget;
+      setPendingScrollTarget(null);
+      void scrollToSection(target);
     }
   }, [location.pathname, pendingScrollTarget]);
 

@@ -61,6 +61,7 @@ const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
           <Equipment />
         </Suspense>
         <DeferredSection
+          sectionId="booking"
           rootMargin="720px"
           minHeightClassName="min-h-[720px]"
           placeholderText="Loading calendar"

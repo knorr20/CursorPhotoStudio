@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FORCE_SECTION_MOUNT_EVENT } from '../utils/scrollToSection';
 
 type DeferredSectionProps = {
   children: React.ReactNode;
+  /** Stable anchor id used by in-page navigation (always present in the DOM). */
+  sectionId?: string;
   /** Start loading before the section enters viewport. */
   rootMargin?: string;
   /** Placeholder min-height to reduce layout jumps before mount. */
@@ -9,14 +12,22 @@ type DeferredSectionProps = {
   /** Optional accessible helper text shown while section is deferred. */
   placeholderText?: string;
   /**
-   * When true, mount children immediately on narrow viewports (max-width: 767px)
-   * so mobile-only UI (e.g. sticky booking bar) can appear before the user scrolls here.
+   * When true, mount children immediately on phones and touch tablets (incl. iPad Safari)
+   * so booking UI exists before the user taps "Book studio time".
    */
   eagerOnNarrowViewport?: boolean;
 };
 
+function shouldEagerMountOnViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.matchMedia('(max-width: 767px)').matches) return true;
+  // iPad / touch tablets often report >=768px width but still need the calendar in DOM.
+  return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
 const DeferredSection: React.FC<DeferredSectionProps> = ({
   children,
+  sectionId,
   rootMargin = '320px',
   minHeightClassName = 'min-h-[220px]',
   placeholderText = 'Loading section',
@@ -26,14 +37,23 @@ const DeferredSection: React.FC<DeferredSectionProps> = ({
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!sectionId) return;
+    const onForceMount = (event: Event) => {
+      const detail = (event as CustomEvent<{ sectionId?: string }>).detail;
+      if (detail?.sectionId === sectionId) {
+        setIsVisible(true);
+      }
+    };
+    window.addEventListener(FORCE_SECTION_MOUNT_EVENT, onForceMount);
+    return () => window.removeEventListener(FORCE_SECTION_MOUNT_EVENT, onForceMount);
+  }, [sectionId]);
+
+  useEffect(() => {
     if (isVisible) return;
 
-    if (eagerOnNarrowViewport && typeof window !== 'undefined') {
-      const mq = window.matchMedia('(max-width: 767px)');
-      if (mq.matches) {
-        setIsVisible(true);
-        return;
-      }
+    if (eagerOnNarrowViewport && shouldEagerMountOnViewport()) {
+      setIsVisible(true);
+      return;
     }
 
     const node = anchorRef.current;
@@ -54,7 +74,7 @@ const DeferredSection: React.FC<DeferredSectionProps> = ({
   }, [isVisible, rootMargin, eagerOnNarrowViewport]);
 
   return (
-    <div ref={anchorRef}>
+    <div ref={anchorRef} id={sectionId} tabIndex={sectionId ? -1 : undefined}>
       {isVisible ? (
         children
       ) : (

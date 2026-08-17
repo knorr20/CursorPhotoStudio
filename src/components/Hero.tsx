@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import DirectionsModal from './DirectionsModal';
+import { scrollToSection } from '../utils/scrollToSection';
 
 const heroPosterJpeg = '/zaglushka-hero.jpg';
 const heroPosterPng = '/zaglushka.png';
@@ -79,14 +80,16 @@ const Hero = () => {
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
           <button
-            onClick={() => document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })}
+            type="button"
+            onClick={() => void scrollToSection('booking')}
             className="group bg-studio-green text-white px-8 py-3 font-heading font-black text-lg hover:bg-studio-green-darker transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 uppercase w-full sm:w-auto min-w-[200px]"
           >
             BOOK STUDIO TIME
           </button>
 
           <button
-            onClick={() => document.getElementById('equipment')?.scrollIntoView({ behavior: 'smooth' })}
+            type="button"
+            onClick={() => void scrollToSection('equipment')}
             className="group bg-white/10 backdrop-blur-sm border border-white/40 text-white px-8 py-3 font-heading font-black text-lg hover:bg-white/20 hover:border-white/60 transition-all duration-300 flex items-center justify-center gap-2 uppercase w-full sm:w-auto min-w-[200px]"
           >
             VIEW EQUIPMENT

@@ -734,7 +734,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
   };
 
   return (
-    <section id="booking" className="pt-10 pb-10 md:pb-20 bg-gray-50">
+    <section className="pt-10 pb-10 md:pb-20 bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-8">
           <h2 className="text-4xl font-heading font-black text-gray-900 mb-3 uppercase">Book Your Studio Time</h2>
