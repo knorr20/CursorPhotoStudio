@@ -1,4 +1,3 @@
-import React from 'react';
 import { MapPin, ShieldCheck, Camera, Wrench, DollarSign, Clock } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 

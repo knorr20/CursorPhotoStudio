@@ -1,27 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://23photostudio.com/</loc>
-    <lastmod>2026-04-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <loc>https://www.23photostudio.com/</loc>
   </url>
   <url>
-    <loc>https://23photostudio.com/studio</loc>
-    <lastmod>2026-04-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://www.23photostudio.com/studio</loc>
   </url>
   <url>
-    <loc>https://23photostudio.com/privacy</loc>
-    <lastmod>2026-04-25</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
+    <loc>https://www.23photostudio.com/privacy</loc>
   </url>
   <url>
-    <loc>https://23photostudio.com/terms</loc>
-    <lastmod>2026-04-25</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
+    <loc>https://www.23photostudio.com/terms</loc>
   </url>
 </urlset>

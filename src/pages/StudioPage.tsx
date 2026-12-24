@@ -1,3 +1,4 @@
+import OptionalEmbed from '../components/OptionalEmbed';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageSeo from '../components/PageSeo';
@@ -60,11 +61,11 @@ const QUICK_SPECS: { icon: React.ReactNode; label: string; value: string }[] = [
 ];
 
 const STUDIO_SEO = {
-  title: 'Studio tour | 23 Photo Studio North Hollywood',
+  title: 'Studio Tour & Floor Plan | 23 Photo Studio North Hollywood',
   description:
-    'Studio tour of 23 Photo Studio in North Hollywood — interior photos, floor plan, space specs, behind-the-scenes stills, and a walkthrough video.',
+    'Explore our 601 sq ft North Hollywood studio. See the floor plan, backdrops, lighting, sample portraits and video tour before booking your shoot.',
   canonicalPath: '/studio',
-  ogTitle: 'Studio tour | 23 Photo Studio North Hollywood',
+  ogTitle: 'Studio Tour & Floor Plan | 23 Photo Studio North Hollywood',
 } as const;
 
 const StudioPage: React.FC<StudioPageProps> = ({ onNavigateAndScroll }) => {
@@ -214,15 +215,17 @@ const StudioPage: React.FC<StudioPageProps> = ({ onNavigateAndScroll }) => {
               </h2>
             </div>
             <div className="bg-black shadow-xl overflow-hidden max-w-sm sm:max-w-md md:max-w-lg mx-auto aspect-[9/16] relative">
-              <iframe
-                src="https://player.vimeo.com/video/1187162215?autopause=0&loop=1&title=0&byline=0&portrait=0&badge=0&dnt=1"
-                className="absolute top-0 left-0 w-full h-full"
-                loading="lazy"
-                frameBorder="0"
-                allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
-                referrerPolicy="strict-origin-when-cross-origin"
-                title="23 Photo Studio North Hollywood Burbank"
-              />
+              <OptionalEmbed label="Load video from Vimeo" className="absolute inset-0 w-full h-full text-white">
+                <iframe
+                  src="https://player.vimeo.com/video/1187162215?autopause=0&loop=1&title=0&byline=0&portrait=0&badge=0&dnt=1"
+                  className="absolute top-0 left-0 w-full h-full"
+                  loading="lazy"
+                  frameBorder="0"
+                  allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  title="23 Photo Studio North Hollywood Burbank"
+                />
+              </OptionalEmbed>
             </div>
           </div>
         </section>
@@ -237,8 +240,12 @@ const StudioPage: React.FC<StudioPageProps> = ({ onNavigateAndScroll }) => {
               Pick a date, lock in your time, and the studio is yours. Booking takes about a minute.
             </p>
             <Link
-              to="/"
-              onClick={() => onNavigateAndScroll('booking')}
+              to="/#booking"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                onNavigateAndScroll('booking');
+              }}
               className="inline-flex items-center gap-2 bg-rich-yellow text-gray-900 px-8 py-4 font-heading font-black uppercase text-lg hover:bg-yellow-400 transition-colors duration-200 shadow-lg"
             >
               Book Studio Time

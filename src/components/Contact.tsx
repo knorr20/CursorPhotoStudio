@@ -1,3 +1,4 @@
+import OptionalEmbed from '../components/OptionalEmbed';
 import React, { useCallback, useState } from 'react';
 import { Mail, Phone, MapPin, Clock, Send, Navigation } from 'lucide-react';
 import DirectionsModal from './DirectionsModal';
@@ -314,16 +315,18 @@ const Contact = () => {
           <h3 className="text-2xl font-heading font-black text-gray-900 mb-8 text-center">Studio Location</h3>
           <div className="bg-gray-50 p-6 border border-gray-200">
             <div className="relative w-full h-64 overflow-hidden mb-4">
-              <iframe
-                src="https://maps.google.com/maps?q=10710%20Burbank%20Blvd%2C%20North%20Hollywood%2C%20CA%2091601&t=&z=15&ie=UTF8&iwloc=B&output=embed"
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title="23 Photo Studio Location"
-              />
+              <OptionalEmbed label="Load Google Maps" className="w-full h-full text-studio-green">
+                <iframe
+                  src="https://maps.google.com/maps?q=10710%20Burbank%20Blvd%2C%20North%20Hollywood%2C%20CA%2091601&t=&z=15&ie=UTF8&iwloc=B&output=embed"
+                  width="100%"
+                  height="100%"
+                  style={{ border: 0 }}
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  title="23 Photo Studio Location"
+                />
+              </OptionalEmbed>
             </div>
             <button
               onClick={() => setShowDirectionsModal(true)}

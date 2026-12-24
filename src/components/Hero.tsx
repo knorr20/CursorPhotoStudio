@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import DirectionsModal from './DirectionsModal';
 import { scrollToSection } from '../utils/scrollToSection';
@@ -14,15 +14,19 @@ const Hero = () => {
     }
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     const reducedData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    // Mobile: load and autoplay without tap (unless Save-Data). Desktop unchanged.
-    const deferHeroVideo = !!reducedData;
+    const deferHeroVideo = !!reducedData || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return {
       deferHeroVideo,
       startWithVideo: !deferHeroVideo,
       videoPreload: mobile ? ('auto' as const) : ('metadata' as const),
     };
   }, []);
-  const [shouldLoadVideo, setShouldLoadVideo] = useState(heroPrefs.startWithVideo);
+  const [mounted, setMounted] = useState(false);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    setShouldLoadVideo(heroPrefs.startWithVideo);
+  }, [heroPrefs.startWithVideo]);
 
   const studioAddress = '10710 BURBANK BLVD, NORTH HOLLYWOOD, CA 91601';
 
@@ -45,6 +49,7 @@ const Hero = () => {
     <section id="home" className="relative min-h-screen flex items-center justify-center bg-gray-700">
       {shouldLoadVideo ? (
         <video
+          poster={heroPosterJpeg}
           autoPlay
           loop
           muted
@@ -66,7 +71,7 @@ const Hero = () => {
       {/* Hero Content */}
       <div className="relative z-10 text-center px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
         <h1 className="text-4xl sm:text-5xl lg:text-8xl font-heading font-black text-white mb-6 leading-tight uppercase text-balance">
-          RENT A FULLY EQUIPPED
+          RENT A FULLY EQUIPPED{' '}
           <span className="block text-gray-300 font-heading">PHOTO STUDIO</span>
         </h1>
 
@@ -97,8 +102,8 @@ const Hero = () => {
         </div>
       </div>
 
-      {heroPrefs.deferHeroVideo && !shouldLoadVideo && (
-        <div className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 sm:bottom-28">
+      {mounted && heroPrefs.deferHeroVideo && !shouldLoadVideo && (
+        <div className="absolute bottom-16 left-1/2 z-20 -translate-x-1/2 sm:bottom-28">
           <button
             type="button"
             onClick={() => setShouldLoadVideo(true)}

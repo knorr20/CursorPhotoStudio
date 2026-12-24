@@ -1,15 +1,14 @@
-/** Must stay aligned with index.html defaults for the home page. */
-export const SITE_ORIGIN = 'https://23photostudio.com';
+export const SITE_ORIGIN = 'https://www.23photostudio.com';
+export const DEFAULT_OG_IMAGE = SITE_ORIGIN + '/studio/space.jpg';
 
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/23photostudio.jpg`;
+export function canonicalUrlFromPath(path: string): string {
+  return SITE_ORIGIN + (path.startsWith('/') ? path : '/' + path);
+}
 
 export const HOME_PAGE_SEO = {
-  title: '23 Photo Studio - Photo Studio Rental in North Hollywood | Online Booking',
-  description:
-    'Rent a fully equipped photo and video studio in North Hollywood with professional Profoto lighting equipment. Best price-to-quality ratio in Los Angeles. Flexible hours, safe location, includes D2 500Ws monolights, beauty dish, softboxes. Book your studio time today!',
+  title: 'Photo Studio Rental in North Hollywood, Los Angeles | 23 Photo Studio',
+  description: 'Rent a North Hollywood photo and video studio with three Profoto lights and backdrops. Two hours from $100 on weekdays or $120 on weekends. Check availability.',
   canonicalPath: '/',
-  /** Shorter OG title matches index.html og:title */
-  ogTitle: '23 Photo Studio - Photo Studio Rental in North Hollywood',
-  ogDescription:
-    'Rent a fully equipped photo and video studio in North Hollywood with professional Profoto lighting equipment. Best price-to-quality ratio in Los Angeles.',
+  ogTitle: '23 Photo Studio | North Hollywood Photo & Video Studio Rental',
+  ogDescription: 'See the space, check hourly rates and book a shoot in North Hollywood. Profoto lights, modifiers and backdrops included.',
 } as const;

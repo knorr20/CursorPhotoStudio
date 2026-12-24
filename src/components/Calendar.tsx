@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, Suspense, lazy } from 'react';
-import { ChevronLeft, ChevronRight, Clock, DollarSign, X, CheckCircle, User, Mail, Phone, FileText, Camera, AlertTriangle, Check, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, DollarSign, X, CheckCircle, User, Mail, Phone, FileText, Camera, AlertTriangle, Pencil } from 'lucide-react';
 import { Booking, BookingFormData } from '../types/booking';
 import BookingConfirmationModal from './BookingConfirmationModal';
 
@@ -9,19 +9,38 @@ import BookingStepsIndicator from './BookingStepsIndicator';
 import MobileBookingBar, { type MobileBookingPhase } from './MobileBookingBar';
 import { getTimeValue, isWeekend, calculateDuration, calculatePrice } from '../utils/bookingCalculations';
 import { formatPhoneNumber, isValidPhone } from '../utils/phoneFormat';
-import { TIME_SLOTS, CLOSING_LABEL, HOURS_RANGE_LABEL } from '../utils/studioHours';
+import { available, firstOfMonth, moveMonth, studioTime, type Selection, type Busy } from '../utils/availability';
+import { scrollToSection } from '../utils/scrollToSection';
+import { TIME_SLOTS, MIN_BOOKING_HOURS, CLOSING_LABEL, HOURS_RANGE_LABEL } from '../utils/studioHours';
 
-interface CalendarProps {
-  bookings: Booking[];
+export interface CalendarState {
+  availability: 'loading' | 'error' | 'ready';
+  returningBooking: React.MutableRefObject<Selection | null>;
+}
+
+interface CalendarProps extends CalendarState {
+  bookings: Busy[];
   onBookingFinalized: () => Promise<void>;
   stripePublishableKey: string;
 }
 
-const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, stripePublishableKey }) => {
+const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, stripePublishableKey, returningBooking, availability }) => {
+  const [now, setNow] = useState(() => studioTime());
+  const [notice, setNotice] = useState('');
+  const [returnTarget, setReturnTarget] = useState<string | null>(null);
+  React.useEffect(() => {
+    const refresh = () => setNow(studioTime());
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => firstOfMonth(now.date));
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
@@ -120,9 +139,9 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
   };
 
   const navigateMonth = (direction: 'prev' | 'next') => {
-    const newDate = new Date(currentMonth);
-    newDate.setMonth(currentMonth.getMonth() + (direction === 'next' ? 1 : -1));
-    setCurrentMonth(newDate);
+    setCurrentMonth(month => moveMonth(month, direction === 'next' ? 1 : -1));
+    setNotice('');
+    setAgreedToTerms(false);
     setSelectedDate(null);
     setSelectedStartTime(null);
     setSelectedEndTime(null);
@@ -136,112 +155,66 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     return `${y}-${m}-${d}`;
   };
 
-  const isWeekend = (day: number | null) => {
-    if (!day) return false;
-    const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-    const dayOfWeek = date.getDay();
-    return dayOfWeek === 0 || dayOfWeek === 6; // Sunday (0) or Saturday (6)
-  };
+  const isTimeSlotPast = (slot: string, date: string) =>
+    date < now.date || (date === now.date && getTimeValue(slot) <= now.minutes);
 
-  const getTimeValue = (timeString: string) => {
-    const [time, period] = timeString.split(' ');
-    const [hours, minutes] = time.split(':').map(Number);
-    let hour24 = hours;
-    
-    if (period === 'PM' && hours !== 12) {
-      hour24 += 12;
-    } else if (period === 'AM' && hours === 12) {
-      hour24 = 0;
-    }
-    
-    return hour24 * 60 + minutes;
-  };
-
-  // Enhanced function to check if there are at least 2 consecutive hours available that end by closing time
-  const hasMinimumConsecutiveHours = (dateString: string, availableSlots: number[]) => {
-    if (availableSlots.length < 2) return false;
-    
-    // Sort available slots
-    const sortedSlots = [...availableSlots].sort((a, b) => a - b);
-    
-    const maxEndTime = getTimeValue(CLOSING_LABEL);
-    
-    // Check for at least 2 consecutive hours that end by closing time
-    for (let i = 0; i < sortedSlots.length; i++) {
-      const startTime = sortedSlots[i];
-      
-      // Check if we can fit a 2-hour booking starting from this slot
-      if (startTime + 120 <= maxEndTime) {
-        // Check if the next hour is also available
-        if (sortedSlots.includes(startTime + 60)) {
-          return true;
-        }
-      }
-    }
-    
-    return false;
-  };
-
-  const isToday = (dateString: string) => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return dateString === `${y}-${m}-${d}`;
-  };
-
-  const getCurrentTimeMinutes = () => {
-    const now = new Date();
-    return now.getHours() * 60 + now.getMinutes();
-  };
-
-  const isTimeSlotPast = (timeSlot: string, dateString: string) => {
-    if (!isToday(dateString)) return false;
-    return getTimeValue(timeSlot) <= getCurrentTimeMinutes();
+  const canSelectStartTime = (slot: string, date: string) => {
+    const end = timeSlots[timeSlots.indexOf(slot) + MIN_BOOKING_HOURS];
+    return availability === 'ready' && !!end && available(bookings, date, slot, end, now);
   };
 
   const getDayBookingStatus = (day: number | null) => {
     if (!day) return 'empty';
-
-    const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (date < today) return 'past';
-
-    const dateString = formatDate(day);
-    const dayBookings = bookings.filter(booking =>
-      booking.date === dateString && booking.status !== 'cancelled'
-    );
-
-    const allTimeSlots = timeSlots.map(slot => getTimeValue(slot));
-    const bookedSlots = new Set<number>();
-
-    dayBookings.forEach(booking => {
-      const startTime = getTimeValue(booking.startTime);
-      const endTime = getTimeValue(booking.endTime);
-      for (let time = startTime; time < endTime; time += 60) {
-        bookedSlots.add(time);
-      }
-    });
-
-    const currentMinutes = getCurrentTimeMinutes();
-    const availableSlots = allTimeSlots.filter(slot => {
-      if (bookedSlots.has(slot)) return false;
-      if (isToday(dateString) && slot <= currentMinutes) return false;
-      return true;
-    });
-
-    if (availableSlots.length === 0) return 'fully-booked';
-
-    if (!hasMinimumConsecutiveHours(dateString, availableSlots)) {
-      return 'fully-booked';
+    const date = formatDate(day);
+    if (date < now.date) return 'past';
+    if (availability !== 'ready') return 'pending';
+    if (!timeSlots.some(slot => canSelectStartTime(slot, date))) return 'fully-booked';
+    if (isTimeSlotPast(timeSlots[0], date) || bookings.some(b => b.date === date && b.status !== 'cancelled')) {
+      return 'partially-booked';
     }
-
-    if (availableSlots.length < allTimeSlots.length) return 'partially-booked';
-
     return 'available';
   };
+
+  React.useEffect(() => {
+    if (availability !== 'ready') return;
+    const saved = returningBooking.current;
+    if (saved) {
+      returningBooking.current = null;
+      setAgreedToTerms(false);
+      setShowBookingForm(false);
+      const valid = available(bookings, saved.date, saved.start, saved.end);
+      setCurrentMonth(firstOfMonth(saved.date < now.date ? now.date : saved.date));
+      if (valid) {
+        setSelectedDate(saved.date);
+        setSelectedStartTime(saved.start);
+        setSelectedEndTime(saved.end);
+      } else {
+        setSelectedDate(null);
+        setSelectedStartTime(null);
+        setSelectedEndTime(null);
+        setNotice('That time is no longer available. Please select a new time.');
+      }
+      setReturnTarget(valid ? 'booking-review' : 'booking');
+      return;
+    }
+    if (!selectedDate || showPaymentModal) return;
+    const end = selectedEndTime || timeSlots[timeSlots.indexOf(selectedStartTime ?? '') + MIN_BOOKING_HOURS];
+    if (selectedDate < now.date || (selectedStartTime && !available(bookings, selectedDate, selectedStartTime, end, now))) {
+      setSelectedDate(null);
+      setSelectedStartTime(null);
+      setSelectedEndTime(null);
+      setAgreedToTerms(false);
+      setShowBookingForm(false);
+      setNotice('That time is no longer available. Please select a new time.');
+      setReturnTarget('booking');
+    }
+  }, [availability, bookings, returningBooking, selectedDate, selectedStartTime, selectedEndTime, now, showPaymentModal, timeSlots]);
+
+  React.useEffect(() => {
+    if (!returnTarget) return;
+    void scrollToSection(returnTarget);
+    setReturnTarget(null);
+  }, [returnTarget]);
 
   const isTimeSlotUnavailable = (timeSlot: string, date: string) => {
     const timeValue = getTimeValue(timeSlot);
@@ -267,39 +240,10 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     );
   };
 
-  const canSelectStartTime = (timeSlot: string, date: string) => {
-    if (isTimeSlotPast(timeSlot, date)) return false;
-    if (isTimeSlotUnavailable(timeSlot, date)) return false;
-    
-    const timeValue = getTimeValue(timeSlot);
-    const dayBookings = bookings.filter(booking => 
-      booking.date === date && booking.status !== 'cancelled'
-    );
-    
-    // Check if there are at least 2 consecutive hours available from this start time
-    // and that the booking would end by closing time
-    const maxEndTime = getTimeValue(CLOSING_LABEL);
-    
-    // Check if a 2-hour booking from this start time would end by closing
-    if (timeValue + 120 > maxEndTime) {
-      return false; // Would extend past closing time
-    }
-    
-    // Check if the next hour is also available
-    const nextHourTime = timeValue + 60;
-    const isNextHourBooked = dayBookings.some(booking => {
-      const startTime = getTimeValue(booking.startTime);
-      const endTime = getTimeValue(booking.endTime);
-      return nextHourTime >= startTime && nextHourTime < endTime;
-    });
-    
-    return !isNextHourBooked;
-  };
-
   const getBookingForDate = (day: number | null) => {
     if (!day) return null;
     const dateString = formatDate(day);
-    return bookings.find(booking => booking.date === dateString);
+    return bookings.find(booking => booking.date === dateString && booking.status !== 'cancelled');
   };
 
   const getDurationAndPrice = () => {
@@ -313,101 +257,19 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     return { duration, price };
   };
 
-  // Combined time slot click handler
-  const handleTimeSlotClick = (timeSlot: string) => {
-    if (!selectedDate) return;
-    
-    const timeValue = getTimeValue(timeSlot);
-    const maxEndTime = getTimeValue(CLOSING_LABEL);
-    
-    // If no start time is selected, set this as start time
-    if (!selectedStartTime) {
-      if (canSelectStartTime(timeSlot, selectedDate)) {
-        setSelectedStartTime(timeSlot);
-        setSelectedEndTime(null);
-      }
-      return;
-    }
-    
-    const startValue = getTimeValue(selectedStartTime);
-    
-    // If clicking on the same time as start time, reset selection
-    if (timeSlot === selectedStartTime) {
+  const handleTimeSlotClick = (slot: string) => {
+    if (!selectedDate || availability !== 'ready') return;
+    if (slot === selectedStartTime) {
       setSelectedStartTime(null);
       setSelectedEndTime(null);
-      return;
+    } else if (selectedStartTime && available(bookings, selectedDate, selectedStartTime, slot)) {
+      // A later click adjusts the end without losing the start.
+      setSelectedEndTime(slot);
+    } else if (canSelectStartTime(slot, selectedDate)) {
+      setSelectedStartTime(slot);
+      setSelectedEndTime(null);
     }
-    
-    // If both start and end are selected, reset and set new start time
-    if (selectedStartTime && selectedEndTime) {
-      if (canSelectStartTime(timeSlot, selectedDate)) {
-        setSelectedStartTime(timeSlot);
-        setSelectedEndTime(null);
-      }
-      return;
-    }
-    
-    // If start time is selected but no end time
-    if (selectedStartTime && !selectedEndTime) {
-      const timeValue = getTimeValue(timeSlot);
-      const startValue = getTimeValue(selectedStartTime);
-
-      // If the clicked time slot is before or equal to the selected start time,
-      // it cannot be an end time. In this case, we should treat it as a new start time selection.
-      if (timeValue <= startValue) {
-        if (canSelectStartTime(timeSlot, selectedDate)) {
-          setSelectedStartTime(timeSlot);
-          setSelectedEndTime(null);
-        }
-        return; // Exit after attempting to set new start time
-      }
-
-      // If the clicked time slot is after the selected start time,
-      // check its status to see if it can be a valid end time.
-      const status = getTimeSlotStatus(timeSlot);
-      if (status === 'available') {
-        setSelectedEndTime(timeSlot);
-      } else {
-        // If it's not 'available' (e.g., 'booked', 'range-blocked', 'too-short-duration'),
-        // we don't allow it as an end time. The UI already shows it as disabled/invalid.
-      }
-    }
-  };
-
-  // Helper function to check if entire time range is available
-  const isRangeFullyAvailable = (startTime: string, endTime: string, date: string): boolean => {
-    if (!startTime || !endTime || !date) return false;
-    
-    const startValue = getTimeValue(startTime);
-    const endValue = getTimeValue(endTime);
-    
-    // Check every hour slot in the range
-    for (let time = startValue; time < endValue; time += 60) {
-      // Convert time back to string format to check availability
-      const hours = Math.floor(time / 60);
-      const minutes = time % 60;
-      let displayHours = hours;
-      let period = 'AM';
-      
-      if (hours >= 12) {
-        period = 'PM';
-        if (hours > 12) {
-          displayHours = hours - 12;
-        }
-      }
-      if (hours === 0) {
-        displayHours = 12;
-      }
-      
-      const timeString = `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
-      
-      // Check if this specific time slot is unavailable
-      if (isTimeSlotUnavailable(timeString, date)) {
-        return false;
-      }
-    }
-    
-    return true;
+    setAgreedToTerms(false);
   };
 
   const getTimeSlotStatus = (timeSlot: string) => {
@@ -435,53 +297,20 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     // If this is the selected end time
     if (timeSlot === selectedEndTime) return 'end';
     
-    // If we have both start and end, check if this slot is in the range
-    if (selectedStartTime && selectedEndTime) {
-      const startValue = getTimeValue(selectedStartTime);
-      const endValue = getTimeValue(selectedEndTime);
-      if (timeValue > startValue && timeValue < endValue) {
-        return 'in-range';
-      }
-      // If slot is occupied by existing booking (but not start of booking), it's unavailable
-      if (isOccupiedByExistingBooking && !isStartOfExistingBooking) {
-        return 'booked';
-      }
-      return 'available';
+    if (!selectedStartTime) return 'invalid';
+    const startValue = getTimeValue(selectedStartTime);
+    if (timeValue < startValue) return canSelectStartTime(timeSlot, selectedDate) ? 'available' : 'invalid';
+    if (isOccupiedByExistingBooking && !isStartOfExistingBooking) return 'booked';
+    if (timeValue - startValue < MIN_BOOKING_HOURS * 60) return 'too-short-duration';
+    if (timeValue > maxEndTime || !available(bookings, selectedDate, selectedStartTime, timeSlot, now)) {
+      return 'range-blocked';
     }
-    
-    // If we only have start time, check if this can be a valid end time
-    if (selectedStartTime && !selectedEndTime) {
-      const startValue = getTimeValue(selectedStartTime);
-      
-      // If this slot is occupied by existing booking AND it's NOT the start of that booking,
-      // then it's truly unavailable as an end time
-      if (isOccupiedByExistingBooking && !isStartOfExistingBooking) {
-        return 'booked';
-      }
-      
-      if (timeValue <= startValue || timeValue > maxEndTime) {
-        return canSelectStartTime(timeSlot, selectedDate) ? 'available' : 'invalid';
-      }
-      
-      // Check if selecting this as end time would result in less than 2 hours
-      const durationMinutes = timeValue - startValue;
-      if (durationMinutes < 120) { // Less than 2 hours (120 minutes)
-        return 'too-short-duration';
-      }
-      
-      // Check if the entire range from start to this end time is available
-      if (!isRangeFullyAvailable(selectedStartTime, timeSlot, selectedDate)) {
-        return 'range-blocked';
-      }
-      
-      return 'available';
-    }
-    
+    if (selectedEndTime && timeValue < getTimeValue(selectedEndTime)) return 'in-range';
     return 'available';
   };
 
   const getTimeSlotClasses = (status: string) => {
-    const baseClasses = 'p-4 text-sm font-medium border-2 transition-colors duration-200 cursor-pointer ';
+    const baseClasses = 'p-1 sm:p-4 text-sm font-medium border-2 transition-colors duration-200 cursor-pointer ';
     
     switch (status) {
       case 'booked':
@@ -504,7 +333,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     }
   };
 
-  const getTimeSlotLabel = (timeSlot: string, status: string) => {
+  const getTimeSlotLabel = (status: string) => {
     if (status === 'booked') return 'Booked';
     if (status === 'range-blocked') return 'Blocked';
     if (status === 'start') return 'Start';
@@ -514,19 +343,8 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
     return '';
   };
 
-  const isBookingValid = () => {
-    if (!selectedDate || !selectedStartTime || !selectedEndTime) return false;
-    
-    // Check if the entire selected range is available
-    if (!isRangeFullyAvailable(selectedStartTime, selectedEndTime, selectedDate)) return false;
-    
-    const duration = calculateDuration(selectedStartTime, selectedEndTime);
-    const totalMinutes = duration.hours * 60 + duration.minutes;
-    const endValue = getTimeValue(selectedEndTime);
-    const maxEndTime = getTimeValue(CLOSING_LABEL);
-    
-    return totalMinutes >= 120 && endValue <= maxEndTime; // Strictly require at least 120 minutes (2 hours) and end by closing
-  };
+  const isBookingValid = () => Boolean(availability === 'ready' && selectedDate && selectedStartTime && selectedEndTime
+    && available(bookings, selectedDate, selectedStartTime, selectedEndTime));
 
   const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -571,7 +389,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
       clientPhone: true,
     });
 
-    if (!isFormValid() || !selectedDate || !selectedStartTime || !selectedEndTime) return;
+    if (!isFormValid() || !agreedToTerms || !isBookingValid() || !selectedDate || !selectedStartTime || !selectedEndTime) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -755,7 +573,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
             <div className="max-w-4xl mx-auto mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-600">
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-studio-green" />
-                <span>Open {HOURS_RANGE_LABEL}</span>
+                <span>Open {HOURS_RANGE_LABEL} PT</span>
               </span>
               <span className="hidden sm:inline text-gray-300">|</span>
               <span className="inline-flex items-center gap-1.5">
@@ -770,7 +588,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
             </div>
 
             <div className="bg-white shadow-xl p-4 sm:p-6 md:p-8 max-w-4xl mx-auto">
-              <div className="flex items-center justify-between mb-4 sm:mb-8">
+              <div className="relative flex items-center justify-between mb-4 sm:mb-8">
                 <button
                   onClick={() => navigateMonth('prev')}
                   className="p-3 hover:bg-gray-100 transition-colors duration-200"
@@ -788,8 +606,17 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>
+                {availability === 'loading' && (
+                  <p role="status" className="absolute inset-x-0 top-full text-center text-xs">Checking availability…</p>
+                )}
               </div>
               
+              {availability === 'error' ? (
+                <div role="alert" className="text-center mb-4 text-studio-green">
+                  Could not load availability.{' '}
+                  <button type="button" className="underline" onClick={() => void onBookingFinalized()}>Try again</button>
+                </div>
+              ) : availability === 'ready' && notice && <p role="status" className="text-center mb-4">{notice}</p>}
               <div className="grid grid-cols-7 gap-1 sm:gap-2 md:gap-4 mb-2 sm:mb-4">
                 {dayNames.map((day) => (
                   <div key={day} className="text-center text-xs sm:text-sm md:text-lg font-heading font-black text-gray-600 py-2 sm:py-4">
@@ -802,10 +629,9 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                 {getDaysInMonth(currentMonth).map((day, index) => {
                   const isSelected = day && selectedDate === formatDate(day);
                   const bookingStatus = getDayBookingStatus(day);
-                  const isWeekendDay = isWeekend(day);
                   const booking = getBookingForDate(day);
                   
-                  let buttonClasses = 'aspect-square p-1 sm:p-2 md:p-4 text-sm sm:text-base md:text-lg font-semibold transition-all duration-200 relative min-h-[44px] sm:min-h-[50px] md:min-h-[60px] flex items-center justify-center ';
+                  let buttonClasses = 'aspect-square w-full min-w-0 p-1 sm:p-2 md:p-4 text-sm sm:text-base md:text-lg font-semibold transition-all duration-200 relative min-h-[44px] sm:min-h-[50px] md:min-h-[60px] flex items-center justify-center ';
                   let isClickable = false;
                   
                   if (!day) {
@@ -838,6 +664,8 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                       key={index}
                       onClick={() => {
                         if (day && isClickable) {
+                          setNotice('');
+                          setAgreedToTerms(false);
                           setSelectedDate(formatDate(day));
                           setSelectedStartTime(null);
                           setSelectedEndTime(null);
@@ -853,10 +681,12 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                           }, 100);
                         }
                       }}
-                      disabled={!day || !isClickable}
+                      disabled={!day || !isClickable || availability !== 'ready'}
+                      aria-pressed={Boolean(isSelected)}
                       className={buttonClasses}
                       title={booking ? `Booked: ${booking.startTime} - ${booking.endTime}` : ''}
                       aria-label={day ? `${monthNames[currentMonth.getMonth()]} ${day}, ${
+                        bookingStatus === 'pending' ? 'Availability unknown' :
                         bookingStatus === 'available' ? 'Available' :
                         bookingStatus === 'partially-booked' ? 'Partially booked' :
                         bookingStatus === 'fully-booked' ? 'Fully booked' : 'Past date'
@@ -918,7 +748,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                   })}
                 </div>
                 <div className="text-sm sm:text-base text-gray-600 mt-2">
-                  {isWeekend(parseInt(selectedDate.split('-')[2]))
+                  {isWeekend(selectedDate)
                     ? 'Weekend Rate · $50–$60/hr'
                     : 'Weekday Rate · $40–$50/hr'}
                 </div>
@@ -926,7 +756,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
 
               {/* Info Text — shown BEFORE the grid so the rules are clear up front */}
               <div className="text-center text-xs text-gray-500 uppercase tracking-wide mb-4">
-                2-hour minimum • Studio closes at {CLOSING_LABEL} • For best price rent 5+ hours
+                2-hour minimum • Studio closes at {CLOSING_LABEL} Pacific Time • For best price rent 5+ hours
               </div>
 
               {/* Time Slots Grid */}
@@ -934,7 +764,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
                   {timeSlots.map((time) => {
                     const status = getTimeSlotStatus(time);
-                    const label = getTimeSlotLabel(time, status);
+                    const label = getTimeSlotLabel(status);
 
                     return (
                       <button
@@ -943,7 +773,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                           handleTimeSlotClick(time);
                           setShowConsentWarning(false);
                         }}
-                        disabled={status === 'booked' || status === 'invalid' || status === 'too-short-duration' || status === 'range-blocked'}
+                        disabled={availability !== 'ready' || status === 'booked' || status === 'invalid' || status === 'too-short-duration' || status === 'range-blocked'}
                         className={`${getTimeSlotClasses(status)} h-[64px] sm:h-[80px] flex flex-col items-center justify-center`}
                         aria-label={`${time}, ${label || 'Available'}`}
                       >
@@ -960,7 +790,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
               </div>
 
               {selectedStartTime && selectedEndTime && duration.text && (
-                <div className="space-y-4">
+                <div id="booking-review" className="space-y-4 scroll-mt-20">
                   {price.total > 0 ? (
                     <>
                     <div className="bg-studio-green/10 border-2 border-studio-green/20 p-6">
@@ -982,12 +812,10 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                       </div>
                     </div>
                     {(() => {
-                      const totalHours = duration.hours + (duration.minutes / 60);
-                      if (totalHours >= 3 && totalHours < 5) {
-                        const weekend = selectedDate ? isWeekend(parseInt(selectedDate.split('-')[2])) : false;
-                        const discountRate = weekend ? 50 : 40;
-                        const fiveHourPrice = 5 * discountRate;
-                        if (fiveHourPrice <= price.total) {
+                      const end = timeSlots[timeSlots.indexOf(selectedStartTime) + 5];
+                      if (duration.hours === 4 && end && available(bookings, selectedDate, selectedStartTime, end, now)) {
+                        const fiveHourPrice = calculatePrice(selectedDate, selectedStartTime, end).total;
+                        if (fiveHourPrice === price.total) {
                           return (
                             <div className="bg-amber-50 border border-amber-200 px-4 py-3 flex items-center gap-2 text-sm">
                               <DollarSign className="h-4 w-4 text-amber-600 flex-shrink-0" />
@@ -1045,7 +873,11 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                         }`}
                       />
                       <span className="ml-2">
-                        <TermsAndPrivacyLinks />
+                        <TermsAndPrivacyLinks remember={() => {
+                          if (selectedStartTime && selectedEndTime) {
+                            returningBooking.current = { date: selectedDate, start: selectedStartTime, end: selectedEndTime };
+                          }
+                        }} />
                       </span>
                     </label>
                     {showConsentWarning && !agreedToTerms && (
@@ -1308,9 +1140,9 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                   </button>
                   <button
                     type="submit"
-                    disabled={!agreedToTerms || isSubmitting}
+                    disabled={!agreedToTerms || !isBookingValid() || isSubmitting}
                     className={`sm:flex-1 py-3 px-6 font-heading font-black uppercase transition-colors duration-200 flex items-center justify-center gap-2 ${
-                      !agreedToTerms || isSubmitting
+                      !agreedToTerms || !isBookingValid() || isSubmitting
                         ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                         : 'bg-studio-green text-white hover:bg-studio-green-darker cursor-pointer'
                     }`}

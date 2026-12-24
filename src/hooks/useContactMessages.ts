@@ -149,18 +149,19 @@ export const useContactMessages = () => {
       return;
     }
 
+    const client = supabase;
     let channel: RealtimeChannel | null = null;
 
     const removeRealtime = () => {
       if (channel) {
-        supabase.removeChannel(channel);
+        client.removeChannel(channel);
         channel = null;
       }
     };
 
     const attachRealtime = () => {
       removeRealtime();
-      channel = supabase
+      channel = client
         .channel('contact-messages-changes')
         .on(
           'postgres_changes',
@@ -192,7 +193,7 @@ export const useContactMessages = () => {
     const sync = async () => {
       const {
         data: { session },
-      } = await supabase.auth.getSession();
+      } = await client.auth.getSession();
 
       if (!session) {
         removeRealtime();
@@ -218,7 +219,7 @@ export const useContactMessages = () => {
       removeRealtime();
       subscription.unsubscribe();
     };
-  }, [fetchContactMessages, supabase]);
+  }, [fetchContactMessages]);
 
   return {
     contactMessages,

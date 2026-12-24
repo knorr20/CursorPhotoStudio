@@ -11,16 +11,12 @@ export function usePrefetchHomeSections(): void {
 
     let prefetched = false;
     let idleId: number | undefined;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let timerId: number | undefined;
 
     const prefetchChunks = () => {
       if (prefetched) return;
       prefetched = true;
       void import('../components/Calendar');
-      void import('../components/Contact');
-      void import('../components/StudioFeatures');
-      void import('../components/TariffSign');
-      void import('../components/Equipment');
     };
 
     const onFirstInteraction = () => prefetchChunks();

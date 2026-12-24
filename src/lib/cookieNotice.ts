@@ -1,3 +1,5 @@
+import { createContext } from 'react';
+
 export type CookieNoticeChoice = 'all' | 'essential' | 'dismissed';
 
 const STORAGE_KEY = 'studio_cookie_notice_v2';
@@ -19,3 +21,14 @@ export function saveCookieNotice(choice: CookieNoticeChoice): void {
     /* ignore */
   }
 }
+
+export const OptionalWidgets = createContext<{
+  allowAll: boolean;
+  reviews: boolean;
+  chat: boolean;
+  enableReviews: () => void;
+  enableChat: () => void;
+}>({
+  allowAll: false, reviews: false, chat: false,
+  enableReviews: () => {}, enableChat: () => {},
+});

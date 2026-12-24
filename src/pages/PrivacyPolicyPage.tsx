@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import PageSeo from '../components/PageSeo';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { ArrowLeft, Shield, Eye, Lock, Database, Mail, Phone } from 'lucide-react';
+import { ArrowLeft, Shield } from 'lucide-react';
 
 interface PrivacyPolicyPageProps {
   onNavigateAndScroll: (sectionId: string) => void;
@@ -25,6 +25,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigateAndScro
         canonicalPath={PRIVACY_SEO.canonicalPath}
       />
       <Header onNavigateAndScroll={onNavigateAndScroll} />
+      <main id="main-content">
       
       {/* Hero Section */}
       <section className="pt-24 pb-12 bg-gradient-to-br from-studio-green to-studio-green-darker">
@@ -209,6 +210,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigateAndScro
         </div>
       </section>
 
+      </main>
       <Footer onNavigateAndScroll={onNavigateAndScroll} />
     </div>
   );

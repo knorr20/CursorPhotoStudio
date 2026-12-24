@@ -6,16 +6,17 @@ import Hero from '../components/Hero';
 import DeferredSection from '../components/DeferredSection';
 import Footer from '../components/Footer';
 import { usePrefetchHomeSections } from '../hooks/usePrefetchHomeSections';
-import { Booking } from '../types/booking';
+import type { CalendarState } from '../components/Calendar';
+import type { Busy } from '../utils/availability';
 
-const StudioFeatures = lazy(() => import('../components/StudioFeatures'));
-const TariffSign = lazy(() => import('../components/TariffSign'));
-const Equipment = lazy(() => import('../components/Equipment'));
+import StudioFeatures from '../components/StudioFeatures';
+import TariffSign from '../components/TariffSign';
+import Equipment from '../components/Equipment';
+import Contact from '../components/Contact';
 const Calendar = lazy(() => import('../components/Calendar'));
-const Contact = lazy(() => import('../components/Contact'));
 
-interface WebsiteLayoutProps {
-  bookings: Booking[];
+interface WebsiteLayoutProps extends CalendarState {
+  bookings: Busy[];
   onBookingFinalized: () => Promise<void>;
   stripePublishableKey: string;
   onNavigateAndScroll: (sectionId: string) => void;
@@ -23,6 +24,8 @@ interface WebsiteLayoutProps {
 
 const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
   bookings,
+  returningBooking,
+  availability,
   onBookingFinalized,
   stripePublishableKey,
   onNavigateAndScroll,
@@ -51,17 +54,12 @@ const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
       <Header onNavigateAndScroll={onNavigateAndScroll} />
       <main id="main-content">
         <Hero />
-        <Suspense fallback={deferredFallback}>
-          <StudioFeatures />
-        </Suspense>
-        <Suspense fallback={deferredFallback}>
-          <TariffSign />
-        </Suspense>
-        <Suspense fallback={deferredFallback}>
-          <Equipment />
-        </Suspense>
+        <StudioFeatures />
+        <TariffSign />
+        <Equipment />
         <DeferredSection
           sectionId="booking"
+          initiallyVisible={Boolean(returningBooking.current)}
           rootMargin="720px"
           minHeightClassName="min-h-[720px]"
           placeholderText="Loading calendar"
@@ -70,14 +68,14 @@ const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
           <Suspense fallback={deferredFallback}>
             <Calendar
               bookings={bookings}
+              availability={availability}
+              returningBooking={returningBooking}
               onBookingFinalized={onBookingFinalized}
               stripePublishableKey={stripePublishableKey}
             />
           </Suspense>
         </DeferredSection>
-        <Suspense fallback={<div className="min-h-[420px] animate-pulse rounded-md bg-gray-100" aria-hidden="true" />}>
-          <Contact />
-        </Suspense>
+        <Contact />
       </main>
       <Footer onNavigateAndScroll={onNavigateAndScroll} />
     </div>

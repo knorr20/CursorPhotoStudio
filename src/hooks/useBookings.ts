@@ -1,13 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { Booking } from '../types/booking';
 
-export const useBookings = () => {
+import { studioTime, type Busy } from '../utils/availability';
+import type { Database } from '../types/database';
+
+export const useBookings = (scope: 'admin' | 'calendar' | 'idle') => {
+  const request = useRef(0);
+  const [calendarSlots, setCalendarSlots] = useState<Busy[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const convertDbRowToBooking = (row: any): Booking => ({
+  const convertDbRowToBooking = (row: Database['public']['Tables']['bookings']['Row']): Booking => ({
     id: row.id,
     date: row.date,
     startTime: row.start_time,
@@ -29,6 +34,10 @@ export const useBookings = () => {
   });
 
   const fetchBookings = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);
+    setError(null);
+    if (scope === 'idle') return;
     if (!isSupabaseConfigured || !supabase) {
       setError(
         'Missing Supabase environment variables. In Vercel add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for this environment, then redeploy (Clear build cache if needed).'
@@ -37,7 +46,20 @@ export const useBookings = () => {
       return;
     }
     try {
-      setLoading(true);
+      const client = supabase;
+      if (scope === 'calendar') {
+        // Public pages only need times. Never fetch names or contact/payment details here.
+        const { data, error } = await client.from('bookings')
+          .select('date,start_time,end_time,status')
+          .gte('date', studioTime().date)
+          .neq('status', 'cancelled');
+        if (id !== request.current) return;
+        if (error) throw error;
+        setCalendarSlots((data || []).map(slot => ({
+          date: slot.date, startTime: slot.start_time, endTime: slot.end_time, status: slot.status,
+        })));
+        return;
+      }
       const { data, error } = await supabase
         .from('bookings')
         .select('*')
@@ -45,31 +67,39 @@ export const useBookings = () => {
 
       if (error) throw error;
 
+      if (id !== request.current) return;
       setBookings(data?.map(convertDbRowToBooking) || []);
       setError(null);
     } catch (err) {
+      if (id !== request.current) return;
       setError(err instanceof Error ? err.message : 'Failed to fetch bookings');
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
-  }, []);
-
-  useEffect(() => { fetchBookings(); }, [fetchBookings]);
+  }, [scope]);
 
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase
+    const version = request;
+    void fetchBookings();
+    return () => { version.current++; };
+  }, [fetchBookings]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || scope === 'idle') return;
+    const channel = client
       .channel('bookings-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
         fetchBookings();
       })
       .subscribe();
     return () => {
-      supabase.removeChannel(channel);
+      void client.removeChannel(channel);
     };
-  }, [fetchBookings]);
+  }, [fetchBookings, scope]);
 
   return {
+    calendarSlots,
     bookings,
     loading,
     error,

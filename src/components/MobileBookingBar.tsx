@@ -48,7 +48,7 @@ const MobileBookingBar: React.FC<MobileBookingBarProps> = ({
           <div className="text-[11px] uppercase tracking-wider text-gray-500 font-heading font-black truncate">
             {dateLine}
           </div>
-          <div className="text-sm font-heading font-black text-gray-900 truncate">{timeLine}</div>
+          <div className="text-sm font-heading font-black text-gray-900 leading-tight">{timeLine}</div>
           {priceTotal > 0 && (
             <div className="text-base font-heading font-black text-studio-green leading-tight">${priceTotal}</div>
           )}
@@ -57,14 +57,14 @@ const MobileBookingBar: React.FC<MobileBookingBarProps> = ({
           type="button"
           onClick={onPrimary}
           aria-label={primaryAriaLabel}
-          className={`flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] font-heading font-black uppercase text-sm transition-colors duration-200 flex-shrink-0 ${buttonClasses}`}
+          className={`flex items-center justify-center gap-2 px-2 min-[390px]:px-4 py-3 min-h-[48px] font-heading font-black uppercase text-sm transition-colors duration-200 flex-shrink-0 ${buttonClasses}`}
         >
           <span>{PRIMARY_LABELS[phase]}</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
       {bottomHint ? (
-        <div className="mt-1 text-[11px] text-gray-500 text-center truncate">{bottomHint}</div>
+        <div className="mt-1 text-[11px] text-gray-500 text-center">{bottomHint}</div>
       ) : null}
     </div>
   );

@@ -8,6 +8,6 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 export const isSupabaseConfigured = Boolean(supabaseUrl?.trim() && supabaseAnonKey?.trim());
 
 /** Use only when `isSupabaseConfigured`; otherwise null — hooks must no-op. */
-export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
+export const supabase: SupabaseClient<Database> | null = !import.meta.env.SSR && isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!)
   : null;

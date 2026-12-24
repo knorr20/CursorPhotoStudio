@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import PageSeo from '../components/PageSeo';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { ArrowLeft, FileText, AlertTriangle, DollarSign, Clock, Shield, Camera } from 'lucide-react';
+import { ArrowLeft, FileText, DollarSign, Clock, Shield, Camera } from 'lucide-react';
 
 interface TermsOfServicePageProps {
   onNavigateAndScroll: (sectionId: string) => void;
@@ -25,6 +25,7 @@ const TermsOfServicePage: React.FC<TermsOfServicePageProps> = ({ onNavigateAndSc
         canonicalPath={TERMS_SEO.canonicalPath}
       />
       <Header onNavigateAndScroll={onNavigateAndScroll} />
+      <main id="main-content">
       
       {/* Hero Section */}
       <section className="pt-24 pb-12 bg-gradient-to-br from-studio-green to-studio-green-darker">
@@ -199,6 +200,7 @@ const TermsOfServicePage: React.FC<TermsOfServicePageProps> = ({ onNavigateAndSc
         </div>
       </section>
 
+      </main>
       <Footer onNavigateAndScroll={onNavigateAndScroll} />
     </div>
   );

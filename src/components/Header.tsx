@@ -10,6 +10,10 @@ const Header: React.FC<HeaderProps> = ({ onNavigateAndScroll }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [headerLogoReady, setHeaderLogoReady] = useState(false);
+  const logo = React.useRef<HTMLImageElement>(null);
+  React.useEffect(() => {
+    if (logo.current?.complete && logo.current.naturalWidth) setHeaderLogoReady(true);
+  }, []);
   const location = useLocation();
   const isHomePage = location.pathname === '/';
   const isStudioPage = location.pathname === '/studio';
@@ -53,7 +57,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigateAndScroll }) => {
             className="hover:opacity-80 transition-opacity duration-200"
             aria-label="Go to 23 Photo Studio homepage"
           >
-            <img
+            <img ref={logo}
               src="/IMG_2896-2.png"
               alt="23 Photo Studio logo - Professional photo studio rental North Hollywood"
               className={`h-10 w-auto transition-all duration-300 ${headerLogoVisibility} ${headerLogoFilterClass}`}

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X, Navigation, MapPin, ExternalLink } from 'lucide-react';
+import { X, Navigation, MapPin } from 'lucide-react';
 
 interface DirectionsModalProps {
   isOpen: boolean;

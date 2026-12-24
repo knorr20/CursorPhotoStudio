@@ -5,6 +5,7 @@ type DeferredSectionProps = {
   children: React.ReactNode;
   /** Stable anchor id used by in-page navigation (always present in the DOM). */
   sectionId?: string;
+  initiallyVisible?: boolean;
   /** Start loading before the section enters viewport. */
   rootMargin?: string;
   /** Placeholder min-height to reduce layout jumps before mount. */
@@ -28,12 +29,13 @@ function shouldEagerMountOnViewport(): boolean {
 const DeferredSection: React.FC<DeferredSectionProps> = ({
   children,
   sectionId,
+  initiallyVisible = false,
   rootMargin = '320px',
   minHeightClassName = 'min-h-[220px]',
   placeholderText = 'Loading section',
   eagerOnNarrowViewport = false,
 }) => {
-  const [isVisible, setIsVisible] = useState(false);
+  const [isVisible, setIsVisible] = useState(initiallyVisible);
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {

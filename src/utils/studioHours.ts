@@ -3,8 +3,7 @@
  *
  * To change hours in the future: update OPENING_HOUR_24 / CLOSING_HOUR_24 here
  * and the rest of the app (Calendar, AdminBookingsPage, validation, copy)
- * will follow. Do NOT forget to also sync index.html JSON-LD `openingHoursSpecification`
- * since that file is plain HTML and cannot import from TS.
+ * will follow. The LocalBusiness JSON-LD imports the same hours.
  */
 
 export const OPENING_HOUR_24 = 8; // 08:00

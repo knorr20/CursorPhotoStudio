@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { verifyTurnstileToken } from "../_shared/turnstile.ts";
 
 const corsHeaders = {
@@ -75,7 +75,7 @@ function checkTimeOverlap(
 }
 
 async function checkRateLimit(
-  supabase: any,
+  supabase: SupabaseClient,
   ipAddress: string,
   endpoint: string
 ): Promise<{ allowed: boolean }> {
@@ -88,7 +88,7 @@ async function checkRateLimit(
       .select("*")
       .eq("ip_address", ipAddress)
       .eq("endpoint", endpoint)
-      .maybeSingle();
+      .maybeSingle<RateLimitRecord>();
 
     if (fetchError) {
       console.error("Error fetching rate limit record:", fetchError);
@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
 
       if (error) throw error;
 
-      const conflict = (existingBookings ?? []).find((booking: any) =>
+      const conflict = (existingBookings ?? []).find((booking: { start_time: string; end_time: string }) =>
         checkTimeOverlap(data.startTime, data.endTime, booking.start_time, booking.end_time)
       );
 

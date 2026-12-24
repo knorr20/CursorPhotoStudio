@@ -1,3 +1,4 @@
+import { OptionalWidgets } from '../lib/cookieNotice';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, MapPin, Instagram, ArrowRight } from 'lucide-react';
@@ -7,7 +8,12 @@ interface FooterProps {
 }
 
 const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
+  const { reviews, chat, enableReviews, enableChat } = React.useContext(OptionalWidgets);
   const [footerLogoReady, setFooterLogoReady] = useState(false);
+  const logo = React.useRef<HTMLImageElement>(null);
+  React.useEffect(() => {
+    if (logo.current?.complete && logo.current.naturalWidth) setFooterLogoReady(true);
+  }, []);
 
   return (
     <footer className="bg-studio-green text-white py-16">
@@ -16,7 +22,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
           {/* Company Info */}
           <div>
             <div className="flex items-center space-x-3 mb-4">
-              <img
+              <img ref={logo}
                 src="/IMG_2896-2.png"
                 alt="23 Photo Studio logo - Professional photo studio rental in North Hollywood, Los Angeles"
                 className={`h-12 w-auto transition-opacity duration-300 ${
@@ -134,6 +140,11 @@ const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
               >
                 <Instagram className="h-5 w-5" />
               </a>
+              {!chat && (
+                <button type="button" className="text-sm underline underline-offset-4" onClick={enableChat}>
+                  Load WhatsApp chat
+                </button>
+              )}
             </div>
 
           </div>
@@ -142,7 +153,13 @@ const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
         <div className="border-t border-gray-800 mt-12 pt-8">
           <h3 className="text-center text-xl font-heading font-black uppercase mb-5">Client Reviews</h3>
           <div className="flex justify-center">
-            <div className="elfsight-app-6074bbb3-b105-4073-9938-6145d122e13d" data-elfsight-app-lazy />
+            {reviews ? (
+              <div className="elfsight-app-6074bbb3-b105-4073-9938-6145d122e13d" data-elfsight-app-lazy />
+            ) : (
+              <button type="button" className="underline underline-offset-4" onClick={enableReviews}>
+                Load reviews from Elfsight
+              </button>
+            )}
           </div>
         </div>
 
@@ -155,7 +172,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
             BOOK STUDIO TIME
             <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform duration-200" />
           </button>
-          <p className="text-gray-400 text-sm">&copy; {new Date().getFullYear()} 23 Production LLC. All rights reserved.</p>
+          <p suppressHydrationWarning className="text-gray-400 text-sm">&copy; {new Date().getFullYear()} 23 Production LLC. All rights reserved.</p>
         </div>
       </div>
     </footer>

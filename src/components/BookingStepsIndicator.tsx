@@ -20,10 +20,9 @@ const BookingStepsIndicator: React.FC<BookingStepsIndicatorProps> = ({ currentSt
       {STEPS.map((step, index) => {
         const isCompleted = step.id < currentStep;
         const isActive = step.id === currentStep;
-        const isUpcoming = step.id > currentStep;
 
         const pillBase =
-          'flex items-center gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-heading font-black uppercase tracking-wide transition-colors duration-200 border';
+          'flex items-center gap-1 min-[365px]:gap-2 px-1.5 min-[365px]:px-3 sm:px-4 py-2 text-xs sm:text-sm font-heading font-black uppercase tracking-wide transition-colors duration-200 border';
         const pillState = isActive
           ? 'bg-studio-green text-white border-studio-green'
           : isCompleted

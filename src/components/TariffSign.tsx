@@ -1,5 +1,4 @@
-import React from 'react';
-import { Clock, DollarSign, Calendar, Star } from 'lucide-react';
+import { Clock, Calendar, Star } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const TariffSign = () => {

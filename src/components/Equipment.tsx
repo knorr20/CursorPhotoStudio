@@ -1,5 +1,5 @@
 import React from 'react';
-import { Camera, Lightbulb, Wind, Volume2, Monitor, Palette } from 'lucide-react';
+import { Lightbulb, Monitor } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 type EquipmentItem = {
@@ -46,6 +46,7 @@ const ADDITIONAL_BACKDROP_COLORS: { hex: string; name: string }[] = [
 ];
 
 const Equipment = () => {
+  const [colorName, setColorName] = React.useState('');
   const { ref: headerRef, isVisible: headerVisible } = useScrollReveal({ threshold: 0.2 });
   const { ref: gridRef, isVisible: gridVisible } = useScrollReveal({ threshold: 0.05 });
   const { ref: backdropRef, isVisible: backdropVisible } = useScrollReveal({ threshold: 0.1 });
@@ -260,18 +261,20 @@ const Equipment = () => {
               <div className="mt-4">
                 <div className="flex flex-wrap justify-center gap-2 mb-2">
                   {ADDITIONAL_BACKDROP_COLORS.map(({ hex, name }) => (
-                    <div
+                    <button type="button"
                       key={hex}
                       title={name}
                       aria-label={name}
-                      role="img"
+                      onFocus={() => setColorName(name)}
+                      onClick={() => setColorName(name)}
+                      onMouseEnter={() => setColorName(name)}
                       className="w-6 h-6 border border-gray-300"
                       style={{ backgroundColor: hex }}
                     />
                   ))}
                 </div>
-                <p className="text-gray-500 text-xs text-center">
-                  Hover over any color for its name. Additional colors available upon request.
+                <p className="text-gray-500 text-xs text-center" aria-live="polite">
+                  {colorName ? colorName + '.' : 'Tap or hover over a color for its name.'}{' '} Additional colors available upon request.
                 </p>
               </div>
             </details>

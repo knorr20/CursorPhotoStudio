@@ -4,9 +4,9 @@ import type { Session } from '@supabase/supabase-js';
 import WebsiteLayout from './pages/WebsiteLayout';
 import AdminLoginCard from './components/AdminLoginCard';
 
-const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
-const TermsOfServicePage = lazy(() => import('./pages/TermsOfServicePage'));
-const StudioPage = lazy(() => import('./pages/StudioPage'));
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsOfServicePage from './pages/TermsOfServicePage';
+import StudioPage from './pages/StudioPage';
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage'));
 import ErrorBoundary from './components/ErrorBoundary';
@@ -14,32 +14,41 @@ import CookieNoticeBanner from './components/CookieNoticeBanner';
 import { useBookings } from './hooks/useBookings';
 import { useContactMessages } from './hooks/useContactMessages';
 import { supabase } from './lib/supabase';
-import { loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
+import { OptionalWidgets, loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
 import { scrollToSection } from './utils/scrollToSection';
+import type { Selection } from './utils/availability';
 import { Helmet } from 'react-helmet-async';
 
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
+  // Only the interval survives reading the policies. Consent and contact details never do.
+  const returningBooking = React.useRef<Selection | null>(null);
   const [pendingScrollTarget, setPendingScrollTarget] = useState<string | null>(null);
   const [adminSession, setAdminSession] = useState<Session | null>(null);
   const [adminAuthLoading, setAdminAuthLoading] = useState(true);
   
   const STRIPE_PUBLISHABLE_KEY = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string) ?? '';
 
-  const [cookieNoticeChoice, setCookieNoticeChoice] = useState<CookieNoticeChoice | null>(() =>
-    loadCookieNotice()
-  );
+  const [cookieNoticeChoice, setCookieNoticeChoice] = useState<CookieNoticeChoice | null>();
+  React.useEffect(() => setCookieNoticeChoice(loadCookieNotice()), []);
   const showCookieBanner = cookieNoticeChoice === null && location.pathname !== '/admin';
+
+  const [manualReviews, enableReviews] = useState(false);
+  const [manualChat, enableChat] = useState(false);
+  const allowAll = cookieNoticeChoice === 'all';
+  const reviews = allowAll || manualReviews;
+  const chat = allowAll || manualChat;
 
   // Use the Supabase hook for bookings
   const {
     bookings,
+    calendarSlots,
     loading,
     error,
     clearError,
     refetch: refetchBookings,
-  } = useBookings();
+  } = useBookings(location.pathname === '/admin' && adminSession ? 'admin' : location.pathname === '/' ? 'calendar' : 'idle');
 
   const {
     contactMessages,
@@ -51,12 +60,24 @@ function App() {
     deleteContactMessage,
   } = useContactMessages();
 
+  // A fast Back can cancel the router's pending transition to Terms before the
+  // calendar unmounts. In that case the usual re-entry fetch never runs.
+  React.useEffect(() => {
+    if (location.pathname !== '/') return;
+    const onPop = () => {
+      if (window.location.pathname === '/' && returningBooking.current) void refetchBookings();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [location.pathname, refetchBookings]);
+
   // Handle navigation and scrolling to sections
   const handleNavigateAndScroll = (sectionId: string) => {
     if (location.pathname === '/') {
       void scrollToSection(sectionId);
       return;
     }
+    if (sectionId !== 'booking') returningBooking.current = null;
     setPendingScrollTarget(sectionId);
     navigate('/');
   };
@@ -70,54 +91,64 @@ function App() {
     }
   }, [location.pathname, pendingScrollTarget]);
 
-  // Defer Elfsight slightly: intent, first scroll (mobile), visibility, or short timeout.
   React.useEffect(() => {
-    if (location.pathname === '/admin') return;
+    if (location.pathname === '/' && ['#booking', '#equipment', '#contact'].includes(location.hash)) {
+      void scrollToSection(location.hash.slice(1));
+    }
+  }, [location.pathname, location.hash]);
 
+  // Keep the floating chat clear of the booking controls on touch screens.
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const booking = document.getElementById('booking');
+    const hero = document.getElementById('home');
+    const visible = new Set<Element>();
+    const update = () => root.toggleAttribute('data-studio-quiet-chat', showCookieBanner
+      || (!!booking && visible.has(booking)) || (!!hero && visible.has(hero) && window.innerHeight < 760));
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      update();
+    });
+    if (booking) observer.observe(booking);
+    if (hero) observer.observe(hero);
+    update();
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      root.removeAttribute('data-studio-quiet-chat');
+    };
+  }, [location.pathname, showCookieBanner]);
+
+  // The reviews and chat share one loader. Only mount the requested widget(s).
+  React.useEffect(() => {
+    if (location.pathname === '/admin' || !(reviews || chat)) return;
     const scriptId = 'elfsight-platform-script';
     if (document.getElementById(scriptId)) return;
-
-    let activated = false;
-    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const removeTriggers = () => {
-      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
-      intentEvents.forEach((eventName) => window.removeEventListener(eventName, onIntent));
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-
     const inject = () => {
-      if (activated) return;
-      activated = true;
-      if (document.getElementById(scriptId)) {
-        removeTriggers();
-        return;
-      }
+      if (document.getElementById(scriptId)) return;
       const script = document.createElement('script');
       script.id = scriptId;
       script.src = 'https://elfsightcdn.com/platform.js';
       script.async = true;
+      script.onerror = () => script.remove();
       document.head.appendChild(script);
-      removeTriggers();
     };
-
-    const onIntent = () => inject();
-    const intentEvents: Array<keyof WindowEventMap> = ['pointerdown', 'touchstart', 'keydown'];
-    intentEvents.forEach((eventName) => window.addEventListener(eventName, onIntent, { passive: true }));
-
-    const onScroll = () => inject();
-    window.addEventListener('scroll', onScroll, { passive: true });
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') inject();
+    if (manualReviews || manualChat) {
+      inject();
+      return;
+    }
+    const events = ['pointerdown', 'touchstart', 'keydown', 'scroll'] as const;
+    const timer = window.setTimeout(inject, 5000);
+    events.forEach(name => window.addEventListener(name, inject, { once: true, passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach(name => window.removeEventListener(name, inject));
     };
-    document.addEventListener('visibilitychange', onVisibility);
-
-    fallbackTimer = window.setTimeout(inject, 5000);
-
-    return removeTriggers;
-  }, [location.pathname]);
+  }, [location.pathname, reviews, chat, manualReviews, manualChat]);
 
   React.useEffect(() => {
     if (!supabase) {
@@ -150,6 +181,10 @@ function App() {
   // Main routing
   return (
     <ErrorBoundary>
+    <OptionalWidgets.Provider value={{
+      allowAll, reviews, chat,
+      enableReviews: () => enableReviews(true), enableChat: () => enableChat(true),
+    }}>
     <div className={`relative ${showCookieBanner ? 'pb-28 sm:pb-24' : ''}`}>
       {location.pathname === '/admin' && (
         <Helmet>
@@ -157,13 +192,14 @@ function App() {
           <meta name="robots" content="noindex, nofollow" />
         </Helmet>
       )}
-      <Suspense fallback={routeFallback}>
       <Routes>
         <Route 
           path="/" 
           element={
             <WebsiteLayout
-              bookings={bookings}
+              bookings={calendarSlots}
+              returningBooking={returningBooking}
+              availability={error ? 'error' : loading ? 'loading' : 'ready'}
               onBookingFinalized={refetchBookings}
               stripePublishableKey={STRIPE_PUBLISHABLE_KEY}
               onNavigateAndScroll={handleNavigateAndScroll}
@@ -202,32 +238,33 @@ function App() {
                 Checking admin session...
               </div>
             ) : adminSession ? (
-              <AdminBookingsPage
-                bookings={bookings}
-                onRefresh={refetchBookings}
-                contactMessages={contactMessages}
-                messagesLoading={messagesLoading}
-                messagesError={messagesError}
-                onClearMessagesError={clearMessagesError}
-                onRefreshMessages={refetchMessages}
-                onUpdateMessageStatus={updateContactMessageStatus}
-                onDeleteMessage={deleteContactMessage}
-                onSignOut={async () => {
-                  if (!supabase) return;
-                  await supabase.auth.signOut();
-                }}
-              />
+              <Suspense fallback={routeFallback}>
+                <AdminBookingsPage
+                  bookings={bookings}
+                  onRefresh={refetchBookings}
+                  contactMessages={contactMessages}
+                  messagesLoading={messagesLoading}
+                  messagesError={messagesError}
+                  onClearMessagesError={clearMessagesError}
+                  onRefreshMessages={refetchMessages}
+                  onUpdateMessageStatus={updateContactMessageStatus}
+                  onDeleteMessage={deleteContactMessage}
+                  onSignOut={async () => {
+                    if (!supabase) return;
+                    await supabase.auth.signOut();
+                  }}
+                />
+              </Suspense>
             ) : (
               <AdminLoginCard />
             )
           }
         />
-        <Route path="*" element={<NotFoundPage />} />
+        <Route path="*" element={<Suspense fallback={routeFallback}><NotFoundPage /></Suspense>} />
       </Routes>
-      </Suspense>
 
       {/* Admin-only loading overlay (kept for /admin where data IS the page) */}
-      {(loading || messagesLoading) && location.pathname === '/admin' && (
+      {adminSession && (loading || messagesLoading) && location.pathname === '/admin' && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-8 shadow-2xl text-center max-w-sm mx-4">
             <div className="w-16 h-16 border-4 border-gray-300 border-t-studio-green rounded-full animate-spin mx-auto mb-4"></div>
@@ -270,7 +307,7 @@ function App() {
       {location.pathname !== '/admin' && (
         <div
           id="whatsapp-chat-widget"
-          className="elfsight-app-501d5393-5e8f-4d92-a575-3e7e35112618"
+          className={chat ? 'elfsight-app-501d5393-5e8f-4d92-a575-3e7e35112618' : undefined}
           data-elfsight-app-lazy
         />
       )}
@@ -279,6 +316,7 @@ function App() {
         <CookieNoticeBanner onChoose={(choice) => setCookieNoticeChoice(choice)} />
       )}
     </div>
+    </OptionalWidgets.Provider>
     </ErrorBoundary>
   );
 }

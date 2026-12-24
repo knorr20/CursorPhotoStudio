@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://23photostudio.com/sitemap.xml
+Sitemap: https://www.23photostudio.com/sitemap.xml

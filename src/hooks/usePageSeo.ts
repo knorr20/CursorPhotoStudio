@@ -4,7 +4,7 @@
  */
 export { default as PageSeo } from '../components/PageSeo';
 export type { PageSeoProps } from '../components/PageSeo';
-export { canonicalUrlFromPath } from '../components/PageSeo';
+export { canonicalUrlFromPath } from '../lib/seoConstants';
 export {
   SITE_ORIGIN,
   DEFAULT_OG_IMAGE,
