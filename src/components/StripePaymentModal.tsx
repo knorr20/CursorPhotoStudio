@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { bookingStep } from '../lib/analytics';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   Elements,
@@ -70,6 +71,7 @@ const CheckoutForm: React.FC<{
   }, [clientSecret, paymentIntentId]);
 
   const handlePaymentElementReady = () => {
+    if (!elementReadyRef.current) bookingStep('payment_ready');
     elementReadyRef.current = true;
     if (readyTimerRef.current) {
       clearTimeout(readyTimerRef.current);

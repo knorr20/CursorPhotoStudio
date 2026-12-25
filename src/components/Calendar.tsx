@@ -1,5 +1,7 @@
 import React, { useState, useRef, useCallback, Suspense, lazy } from 'react';
 import { ChevronLeft, ChevronRight, Clock, DollarSign, X, CheckCircle, User, Mail, Phone, FileText, Camera, AlertTriangle, Pencil } from 'lucide-react';
+import { bookingStep } from '../lib/analytics';
+import { OptionalWidgets } from '../lib/cookieNotice';
 import { Booking, BookingFormData } from '../types/booking';
 import BookingConfirmationModal from './BookingConfirmationModal';
 
@@ -101,6 +103,19 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
   // Refs for scrolling between booking steps
   const timeSelectionRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const { allowAll } = React.useContext(OptionalWidgets);
+  React.useEffect(() => {
+    const node = calendarRef.current;
+    if (!node || !allowAll || availability !== 'ready' || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting && e.intersectionRatio >= 0.1)) {
+        bookingStep('calendar_view');
+        observer.disconnect();
+      }
+    }, { threshold: 0.1 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [allowAll, availability]);
   const termsConsentRef = useRef<HTMLDivElement>(null);
 
   const timeSlots = TIME_SLOTS;
@@ -264,6 +279,8 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
       setSelectedEndTime(null);
     } else if (selectedStartTime && available(bookings, selectedDate, selectedStartTime, slot)) {
       // A later click adjusts the end without losing the start.
+      bookingStep('select_time', calculateDuration(selectedStartTime, slot).hours,
+        calculatePrice(selectedDate, selectedStartTime, slot).total);
       setSelectedEndTime(slot);
     } else if (canSelectStartTime(slot, selectedDate)) {
       setSelectedStartTime(slot);
@@ -375,6 +392,8 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
       return;
     }
 
+    const rental = getDurationAndPrice();
+    bookingStep('begin_checkout', rental.duration.hours, rental.price.total);
     setShowBookingForm(true);
   };
 
@@ -666,6 +685,7 @@ const Calendar: React.FC<CalendarProps> = ({ bookings, onBookingFinalized, strip
                         if (day && isClickable) {
                           setNotice('');
                           setAgreedToTerms(false);
+                          bookingStep('select_date');
                           setSelectedDate(formatDate(day));
                           setSelectedStartTime(null);
                           setSelectedEndTime(null);

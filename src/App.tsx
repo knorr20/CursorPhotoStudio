@@ -14,6 +14,7 @@ import CookieNoticeBanner from './components/CookieNoticeBanner';
 import { useBookings } from './hooks/useBookings';
 import { useContactMessages } from './hooks/useContactMessages';
 import { supabase } from './lib/supabase';
+import { updateAnalytics } from './lib/analytics';
 import { OptionalWidgets, STORAGE_KEY, loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
 import { scrollToSection } from './utils/scrollToSection';
 import type { Selection } from './utils/availability';
@@ -50,6 +51,9 @@ function App() {
   const [manualReviews, enableReviews] = useState(false);
   const [manualChat, enableChat] = useState(false);
   const allowAll = cookieNoticeChoice === 'all';
+  React.useEffect(() => {
+    if (cookieNoticeChoice !== undefined) updateAnalytics(allowAll, location.pathname);
+  }, [cookieNoticeChoice, allowAll, location.pathname, location.search, location.hash]);
   const reviews = allowAll || manualReviews;
   const chat = allowAll || manualChat;
 
