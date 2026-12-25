@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { bookingStep } from '../lib/analytics';
+import { bookingStep, linkCheckout } from '../lib/analytics';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   Elements,
@@ -256,6 +256,7 @@ const StripePaymentModal: React.FC<StripePaymentModalProps> = ({
         if (!cancelled) {
           setClientSecret(data.clientSecret);
           setPaymentIntentId(data.paymentIntentId);
+          void linkCheckout(data.paymentIntentId, data.clientSecret);
         }
       } catch (err) {
         if (!cancelled) {

@@ -71,11 +71,13 @@ export function updateAnalytics(consent: boolean, route: string) {
     const win = window as unknown as AnalyticsWindow;
     const disable = `ga-disable-${streamId}` as const;
     consent = consent && loadCookieNotice() === 'all';
+    syncWithdrawal(consent);
     if (!consent || !Object.prototype.hasOwnProperty.call(pages, route) || !domains.includes(location.hostname)
       || location.protocol !== 'https:' || !/^G-[A-Z0-9]{6,15}$/.test(streamId)
       || !import.meta.env.PROD || sensitiveLink()) {
       win[disable] = true;
       if (active) send('consent', 'update', { analytics_storage: 'denied' });
+      epoch++;
       path = '';
       active = false;
       if (!consent && streamId) clearCookies();
@@ -129,4 +131,79 @@ export function bookingStep(name: Step, hours?: number, value?: number) {
     }
     send('event', name, data);
   } catch { /* Analytics must never prevent a booking. */ }
+}
+
+// A random handle allows opt-out across sessions without exposing GA IDs in the URL.
+let epoch = 0;
+const grantKey = 'studio_analytics_consent_v3';
+const pendingKey = 'studio_analytics_withdraw_v3';
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let revoking = false;
+
+async function notifyStudio(data: Record<string, unknown>) {
+  const response = await fetch(import.meta.env.VITE_SUPABASE_URL + '/functions/v1/studio-analytics-visit', {
+    method: 'POST', keepalive: true, redirect: 'error', referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(6500),
+    headers: { Authorization: 'Bearer ' + import.meta.env.VITE_SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  return response.ok;
+}
+
+async function withdraw(id: string) {
+  if (revoking || !uuid.test(id)) return;
+  revoking = true;
+  try {
+    if (await notifyStudio({ action: 'withdraw', consent_id: id }) && localStorage.getItem(pendingKey) === id) {
+      localStorage.removeItem(pendingKey);
+    }
+  } catch { /* Retry on navigation, page load or reconnect. */ }
+  finally { revoking = false; }
+}
+
+function syncWithdrawal(allowed: boolean) {
+  try {
+    const handle = localStorage.getItem(grantKey);
+    if (!allowed && handle && uuid.test(handle)) {
+      localStorage.setItem(pendingKey, handle);
+      localStorage.removeItem(grantKey);
+    }
+    const pending = localStorage.getItem(pendingKey);
+    if (pending) void withdraw(pending);
+  } catch { /* Storage is optional. */ }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => syncWithdrawal(loadCookieNotice() === 'all'));
+}
+
+function identifier(key: 'client_id' | 'session_id') {
+  return new Promise<string>(resolve => {
+    const timer = setTimeout(() => resolve(''), 1500);
+    send('get', streamId, key, (value: unknown) => {
+      clearTimeout(timer);
+      resolve(String(value));
+    });
+  });
+}
+
+// Runs independently after a new checkout is created. No server key, receipt, customer,
+// payment secret or Stripe identifier is sent to Google. Never delay the payment form.
+export async function linkCheckout(intent: string, secret: string) {
+  try {
+    const stamp = epoch;
+    const allowed = () => active && epoch === stamp && path === '/' && location.pathname === '/'
+      && !sensitiveLink() && loadCookieNotice() === 'all' && !localStorage.getItem(pendingKey);
+    if (!allowed() || !/^pi_[A-Za-z0-9]{10,80}$/.test(intent) || !secret?.startsWith(intent + '_secret_')) return;
+    const [client_id, session_id] = await Promise.all([identifier('client_id'), identifier('session_id')]);
+    if (!allowed() || !/^\d{1,20}\.\d{1,20}$/.test(client_id) || !/^[1-9]\d{0,12}$/.test(session_id)) return;
+    const consent_id = localStorage.getItem(grantKey) || crypto.randomUUID();
+    if (!uuid.test(consent_id)) return;
+    localStorage.setItem(grantKey, consent_id);
+    const input = new TextEncoder().encode(JSON.stringify([secret, consent_id, client_id, session_id]));
+    const digest = await crypto.subtle.digest('SHA-256', input);
+    if (!allowed() || localStorage.getItem(grantKey) !== consent_id) return;
+    const proof = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+    await notifyStudio({ action: 'link', consent_id, client_id, session_id, proof, intent, consent_version: 3 });
+  } catch { /* Measurement must never interrupt checkout. */ }
 }
