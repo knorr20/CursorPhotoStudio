@@ -39,7 +39,7 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigateAndScro
               Your privacy is important to us. Learn how we collect, use, and protect your information.
             </p>
             <div className="text-white/60 text-sm">
-              Last updated: July 2025
+              Last updated: December 24, 2026
             </div>
           </div>
         </div>
@@ -153,7 +153,22 @@ const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ onNavigateAndScro
             <div className="bg-white border border-gray-200 p-8 mb-8">
               <h2 className="text-2xl font-heading font-black text-gray-900 mb-4">7. Cookies and Tracking Technologies</h2>
               <p className="text-gray-700">
-                Our website may use cookies and similar technologies to improve user experience and analyze usage. You can control cookie settings through your browser. We are not liable for third-party tracking.
+                We use essential technology to run the calendar, secure forms and process payments. If you
+                select Accept all, you allow Google Analytics 4 to link visits to booking activity, including
+                purchases and refunds. This choice also enables optional chat and review widgets.
+                Selecting Essential only or closing the notice keeps Analytics off. You can change your
+                choice under Cookie settings in the footer. You can book and pay either way.
+              </p>
+              <p className="mt-4 text-gray-700">
+                With your permission, we may use cookies, browser and session identifiers, traffic sources
+                and booking steps to understand how people find and book the studio. For confirmed payments
+                and refunds, we may share a random transaction identifier, rental duration, rate and amount
+                in USD with Google Analytics. We exclude contact details, form text, shoot dates, start
+                times, payment credentials and receipt links. Withdrawing permission stops future tracking
+                on this browser. Learn more about{' '}
+                <a className="underline" href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">
+                  how Google uses data from partner sites
+                </a>.
               </p>
             </div>
 

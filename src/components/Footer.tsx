@@ -8,7 +8,7 @@ interface FooterProps {
 }
 
 const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
-  const { reviews, chat, enableReviews, enableChat } = React.useContext(OptionalWidgets);
+  const { reviews, chat, enableReviews, enableChat, openSettings } = React.useContext(OptionalWidgets);
   const [footerLogoReady, setFooterLogoReady] = useState(false);
   const logo = React.useRef<HTMLImageElement>(null);
   React.useEffect(() => {
@@ -171,6 +171,9 @@ const Footer: React.FC<FooterProps> = ({ onNavigateAndScroll }) => {
           >
             BOOK STUDIO TIME
             <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform duration-200" />
+          </button>
+          <button type="button" className="text-sm underline underline-offset-4" onClick={openSettings}>
+            Cookie settings
           </button>
           <p suppressHydrationWarning className="text-gray-400 text-sm">&copy; {new Date().getFullYear()} 23 Production LLC. All rights reserved.</p>
         </div>

@@ -24,8 +24,8 @@ const CookieNoticeBanner: React.FC<CookieNoticeBannerProps> = ({ onChoose }) => 
         <div className="flex-1 text-xs sm:text-sm text-gray-700 leading-snug sm:leading-relaxed pr-2">
           <p className="font-semibold text-gray-900 mb-1">Cookies &amp; privacy</p>
           <p>
-            We use cookies and similar tech to run this site, bookings, payments, and embedded tools (e.g. chat).
-            By continuing you acknowledge our{' '}
+            Accept all lets Google Analytics link visits to bookings, payments and refunds. It also
+            enables chat and reviews. You can book with essential cookies only.{' '}
             <Link to="/privacy" className="text-studio-green hover:underline font-medium">
               Privacy Policy
             </Link>

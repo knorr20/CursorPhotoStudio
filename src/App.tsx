@@ -14,7 +14,7 @@ import CookieNoticeBanner from './components/CookieNoticeBanner';
 import { useBookings } from './hooks/useBookings';
 import { useContactMessages } from './hooks/useContactMessages';
 import { supabase } from './lib/supabase';
-import { OptionalWidgets, loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
+import { OptionalWidgets, STORAGE_KEY, loadCookieNotice, type CookieNoticeChoice } from './lib/cookieNotice';
 import { scrollToSection } from './utils/scrollToSection';
 import type { Selection } from './utils/availability';
 import { Helmet } from 'react-helmet-async';
@@ -31,8 +31,21 @@ function App() {
   const STRIPE_PUBLISHABLE_KEY = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string) ?? '';
 
   const [cookieNoticeChoice, setCookieNoticeChoice] = useState<CookieNoticeChoice | null>();
-  React.useEffect(() => setCookieNoticeChoice(loadCookieNotice()), []);
-  const showCookieBanner = cookieNoticeChoice === null && location.pathname !== '/admin';
+  const [showSettings, setShowSettings] = useState(false);
+  React.useEffect(() => {
+    const syncChoice = () => setCookieNoticeChoice(loadCookieNotice());
+    const syncTab = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY || e.key === null) syncChoice();
+    };
+    syncChoice();
+    window.addEventListener('storage', syncTab);
+    window.addEventListener('pageshow', syncChoice);
+    return () => {
+      window.removeEventListener('storage', syncTab);
+      window.removeEventListener('pageshow', syncChoice);
+    };
+  }, []);
+  const showCookieBanner = (cookieNoticeChoice === null || showSettings) && location.pathname !== '/admin';
 
   const [manualReviews, enableReviews] = useState(false);
   const [manualChat, enableChat] = useState(false);
@@ -182,7 +195,7 @@ function App() {
   return (
     <ErrorBoundary>
     <OptionalWidgets.Provider value={{
-      allowAll, reviews, chat,
+      allowAll, reviews, chat, openSettings: () => setShowSettings(true),
       enableReviews: () => enableReviews(true), enableChat: () => enableChat(true),
     }}>
     <div className={`relative ${showCookieBanner ? 'pb-28 sm:pb-24' : ''}`}>
@@ -313,7 +326,14 @@ function App() {
       )}
 
       {showCookieBanner && (
-        <CookieNoticeBanner onChoose={(choice) => setCookieNoticeChoice(choice)} />
+        <CookieNoticeBanner onChoose={(choice) => {
+          setCookieNoticeChoice(choice);
+          setShowSettings(false);
+          if (choice !== 'all') {
+            enableReviews(false);
+            enableChat(false);
+          }
+        }} />
       )}
     </div>
     </OptionalWidgets.Provider>

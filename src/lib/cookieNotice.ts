@@ -2,7 +2,8 @@ import { createContext } from 'react';
 
 export type CookieNoticeChoice = 'all' | 'essential' | 'dismissed';
 
-const STORAGE_KEY = 'studio_cookie_notice_v2';
+// Consent before v3 did not cover linking visits to payments. Ask for a new choice.
+export const STORAGE_KEY = 'studio_cookie_notice_v3';
 
 export function loadCookieNotice(): CookieNoticeChoice | null {
   try {
@@ -26,9 +27,10 @@ export const OptionalWidgets = createContext<{
   allowAll: boolean;
   reviews: boolean;
   chat: boolean;
+  openSettings: () => void;
   enableReviews: () => void;
   enableChat: () => void;
 }>({
   allowAll: false, reviews: false, chat: false,
-  enableReviews: () => {}, enableChat: () => {},
+  openSettings: () => {}, enableReviews: () => {}, enableChat: () => {},
 });
