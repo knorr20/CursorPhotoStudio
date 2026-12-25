@@ -8,7 +8,7 @@ const pages: Record<string, string> = {
 };
 const domains = ['www.23photostudio.com', '23photostudio.com'];
 type AnalyticsWindow = Window & {
-  dataLayer?: IArguments[];
+  studioAnalyticsQueue?: IArguments[];
   [key: `ga-disable-${string}`]: boolean;
 };
 type Step = 'calendar_view' | 'select_date' | 'select_time' | 'begin_checkout' | 'payment_ready';
@@ -21,7 +21,7 @@ function send(...args: unknown[]) {
   const win = window as unknown as AnalyticsWindow;
   // gtag's queue uses arguments objects, not arrays.
   // eslint-disable-next-line prefer-rest-params
-  (win.dataLayer ??= []).push(arguments);
+  (win.studioAnalyticsQueue ??= []).push(arguments);
 }
 
 function clearCookies() {
@@ -90,18 +90,21 @@ export function updateAnalytics(consent: boolean, route: string) {
       page_title: pages[route],
       page_referrer: path ? SITE_ORIGIN + path : referrer(),
     };
-    if (!initialized) {
+    // The Google tag supplies the first view. Only route changes and re-acceptance
+    // need an explicit view. Isolate the queue from the optional embedded widgets.
+    const first = !initialized;
+    if (first) {
       send('consent', 'default', {
         analytics_storage: 'granted', ad_storage: 'denied',
         ad_user_data: 'denied', ad_personalization: 'denied',
       });
       send('js', new Date());
       send('config', streamId, {
-        ...page, send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
+        ...page, send_page_view: true, allow_google_signals: false, allow_ad_personalization_signals: false,
         cookie_flags: 'SameSite=Lax;Secure', cookie_expires: 60 * 60 * 24 * 90,
       });
       const script = document.createElement('script');
-      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + streamId;
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + streamId + '&l=studioAnalyticsQueue';
       script.async = true;
       script.referrerPolicy = 'no-referrer';
       document.head.appendChild(script);
@@ -111,7 +114,7 @@ export function updateAnalytics(consent: boolean, route: string) {
     }
     active = true;
     path = route;
-    send('event', 'page_view', { ...page, send_to: streamId });
+    if (!first) send('event', 'page_view', { ...page, send_to: streamId });
   } catch { active = false; }
 }
 
